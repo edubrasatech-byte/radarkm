@@ -401,6 +401,43 @@ export function findMicrozoneByCoords(
   return { zone: closest, exactPolygonMatch: false, distanceKm: approxKm };
 }
 
+const ZONE_KEYWORDS: Array<{ zoneId: string; keywords: string[] }> = [
+  { zoneId: "centro-rita-maria", keywords: ["centro", "rita maria", "rodoviaria", "paulo fontes", "ticen"] },
+  { zoneId: "beira-mar-norte", keywords: ["beira-mar", "beira mar", "agronomica", "bocaiuva"] },
+  { zoneId: "trindade-ufsc", keywords: ["trindade", "ufsc", "carvoeira", "pantanal", "serrinha"] },
+  { zoneId: "itacorubi-udesc", keywords: ["itacorubi", "santa monica", "udesc", "corrego grande", "joao paulo"] },
+  { zoneId: "costeira-saco-limoes", keywords: ["costeira", "saco dos limoes"] },
+  { zoneId: "aeroporto-fln", keywords: ["aeroporto", "hercilio luz", "fln", "carianos"] },
+  { zoneId: "campeche-rio-tavares", keywords: ["campeche", "rio tavares", "morro das pedras"] },
+  { zoneId: "lagoa-conceicao", keywords: ["lagoa", "barra da lagoa", "mole", "joaquina"] },
+  { zoneId: "sul-ilha-extremo", keywords: ["ribeirao", "armacao", "pantano", "tapera", "acores", "matadeiro"] },
+  { zoneId: "sc401-saco-grande", keywords: ["sc-401", "sc 401", "saco grande", "acate", "monte verde", "square"] },
+  { zoneId: "jurere", keywords: ["jurere", "p12", "stage", "daniela"] },
+  { zoneId: "canasvieiras", keywords: ["canasvieiras", "cachoeira", "ponta das canas"] },
+  { zoneId: "ingleses", keywords: ["ingleses", "rio vermelho", "santinho"] },
+  { zoneId: "estreito-balneario", keywords: ["estreito", "balneario", "canto", "jardim atlantico"] },
+  { zoneId: "coqueiros-itaguacu", keywords: ["coqueiros", "itaguacu", "bom abrigo"] },
+  { zoneId: "kobrasol-campinas", keywords: ["kobrasol", "campinas", "praia comprida"] },
+  { zoneId: "barreiros-serraria", keywords: ["barreiros", "serraria", "areias", "rocado", "potecas"] },
+  { zoneId: "arena-opus-sao-jose", keywords: ["arena opus", "sertao do maruim", "forquilhinha", "picadas"] },
+  { zoneId: "palhoca-pedra-branca", keywords: ["palhoca", "pagani", "pedra branca", "ponte do imaruim", "passeio"] },
+  { zoneId: "biguacu", keywords: ["biguacu", "fundos", "jardim janaina"] },
+];
+
+export function matchMicrozoneByText(text: string): Microzone | null {
+  const normalized = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  for (const entry of ZONE_KEYWORDS) {
+    if (entry.keywords.some((kw) => normalized.includes(kw))) {
+      return getMicrozoneById(entry.zoneId);
+    }
+  }
+  return null;
+}
+
 export function isIslandZone(zone: Microzone): boolean {
   return ISLAND_REGIONS.has(zone.macroRegion);
 }

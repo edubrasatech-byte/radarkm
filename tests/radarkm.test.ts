@@ -10,6 +10,7 @@ import {
   crossesBridge,
   findMicrozoneByCoords,
   getBridgeBottleneckFactor,
+  matchMicrozoneByText,
 } from "../src/lib/floripa-zones";
 import { scoreRideOffer } from "../src/lib/ride-scorer";
 import { generateDailyTimeline } from "../src/lib/strategy";
@@ -172,4 +173,11 @@ test("GPS Point-in-Polygon detecta microzonas automaticamente", () => {
   const kobrasol = findMicrozoneByCoords(-48.613, -27.596);
   assert.equal(kobrasol.zone.id, "kobrasol-campinas");
   assert.equal(kobrasol.exactPolygonMatch, true);
+});
+
+test("Match textual de destino identifica bairros da Grande Floripa", () => {
+  assert.equal(matchMicrozoneByText("Jurerê Internacional, Florianópolis")?.id, "jurere");
+  assert.equal(matchMicrozoneByText("Av. Paulo Fontes - Rodoviária Rita Maria")?.id, "centro-rita-maria");
+  assert.equal(matchMicrozoneByText("Rua Lédio João Martins - Kobrasol, São José")?.id, "kobrasol-campinas");
+  assert.equal(matchMicrozoneByText("Aeroporto Internacional Hercílio Luz")?.id, "aeroporto-fln");
 });

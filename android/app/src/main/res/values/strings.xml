@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RadarKM</string>
+    <string name="accessibility_service_label">RadarKM Copiloto (Uber &amp; 99)</string>
+    <string name="accessibility_service_description">Lê passivamente o cartão de chamada da Uber e 99 para exibir o lucro líquido real e alertas da Grande Florianópolis em janela flutuante. Nunca clica ou aceita corridas sozinho.</string>
+</resources>
