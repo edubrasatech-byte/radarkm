@@ -8,6 +8,7 @@ import {
 } from "../src/lib/economics";
 import {
   crossesBridge,
+  findMicrozoneByCoords,
   getBridgeBottleneckFactor,
 } from "../src/lib/floripa-zones";
 import { scoreRideOffer } from "../src/lib/ride-scorer";
@@ -157,4 +158,18 @@ test("Timeline diária cobre o turno e reage ao clima", () => {
   );
   assert.ok(timeline.length >= 18);
   assert.ok(timeline[0].instruction.includes("CHUVA FORTE"));
+});
+
+test("GPS Point-in-Polygon detecta microzonas automaticamente", () => {
+  const rita = findMicrozoneByCoords(-48.554, -27.596);
+  assert.equal(rita.zone.id, "centro-rita-maria");
+  assert.equal(rita.exactPolygonMatch, true);
+
+  const fln = findMicrozoneByCoords(-48.546, -27.67);
+  assert.equal(fln.zone.id, "aeroporto-fln");
+  assert.equal(fln.exactPolygonMatch, true);
+
+  const kobrasol = findMicrozoneByCoords(-48.613, -27.596);
+  assert.equal(kobrasol.zone.id, "kobrasol-campinas");
+  assert.equal(kobrasol.exactPolygonMatch, true);
 });

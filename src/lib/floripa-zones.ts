@@ -358,6 +358,49 @@ export function getMicrozoneById(id: string): Microzone {
   );
 }
 
+function pointInPolygon(
+  lng: number,
+  lat: number,
+  polygon: [number, number][]
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    const intersect =
+      yi > lat !== yj > lat &&
+      lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+export function findMicrozoneByCoords(
+  lng: number,
+  lat: number
+): { zone: Microzone; exactPolygonMatch: boolean; distanceKm: number } {
+  for (const z of FLORIPA_MICROZONES) {
+    if (pointInPolygon(lng, lat, z.polygon)) {
+      return { zone: z, exactPolygonMatch: true, distanceKm: 0 };
+    }
+  }
+
+  let closest = FLORIPA_MICROZONES[0];
+  let bestDistSq = Infinity;
+  for (const z of FLORIPA_MICROZONES) {
+    const dLng = lng - z.center[0];
+    const dLat = lat - z.center[1];
+    const dSq = dLng * dLng + dLat * dLat;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      closest = z;
+    }
+  }
+
+  const approxKm = Math.round(Math.sqrt(bestDistSq) * 111 * 10) / 10;
+  return { zone: closest, exactPolygonMatch: false, distanceKm: approxKm };
+}
+
 export function isIslandZone(zone: Microzone): boolean {
   return ISLAND_REGIONS.has(zone.macroRegion);
 }

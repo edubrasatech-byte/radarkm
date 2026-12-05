@@ -4,14 +4,18 @@ import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Flame,
   Fuel,
   Gauge,
-  Navigation,
+  LocateFixed,
   Plus,
   RotateCcw,
+  Smartphone,
   Sparkles,
+  TrendingUp,
   Volume2,
   XCircle,
 } from "lucide-react";
@@ -41,6 +45,7 @@ interface CockpitViewProps {
   currentHour: number;
   weather: WeatherCondition;
   currentZoneId: string;
+  gpsActive: boolean;
   onChangeCurrentZone: (zoneId: string) => void;
   onRecordRide: (offer: RideOfferInput) => Promise<void>;
   onResetShift: () => Promise<void>;
@@ -109,6 +114,7 @@ export function CockpitView({
   currentHour,
   weather,
   currentZoneId,
+  gpsActive,
   onChangeCurrentZone,
   onRecordRide,
   onResetShift,
@@ -128,6 +134,7 @@ export function CockpitView({
     [profile, waves, currentHour, weather, currentZoneId, shiftSummary]
   );
 
+  const [showSimulator, setShowSimulator] = useState(false);
   const [offer, setOffer] = useState<Omit<RideOfferInput, "hourOfDay" | "weather">>({
     platform: profile.vehicle.enabledCategories[0] ?? "uber_comfort",
     originZoneId: currentZoneId,
@@ -175,6 +182,8 @@ export function CockpitView({
     }
   }
 
+  const currentZone = getMicrozoneById(currentZoneId);
+
   const modeBadgeStyles: Record<typeof guidance.directive.strategyMode, string> = {
     "TIRO CURTO":
       "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
@@ -202,7 +211,7 @@ export function CockpitView({
 
   return (
     <div className="space-y-4">
-      {/* 1. HERO DIRECTIVE BANNER — HIGH LEGIBILITY COCKPIT */}
+      {/* 1. HERO DIRECTIVE BANNER — ZERO TOQUE */}
       <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#0D1420] via-[#090D16] to-[#05070A] p-5 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -251,19 +260,19 @@ export function CockpitView({
             className="text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1 cursor-pointer"
           >
             <Compass className="w-3.5 h-3.5" />
-            Abrir Mapa & Plano do Dia →
+            Mapa & Plano Completo →
           </button>
         </div>
       </section>
 
-      {/* 2. TELEMETRIA AO VIVO: BREAK-EVEN + META 300 KM */}
+      {/* 2. TELEMETRIA AO VIVO: BREAK-EVEN + META 300 KM + GPS & ONDAS */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 rounded-3xl border border-white/10 bg-[#0B0F17] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
                 {econ.marginalOnlyStrategy
-                  ? "Ponto de Virada (Aluguel + Combustível)"
+                  ? "Ponto de Virada (Aluguel + Etanol)"
                   : "Break-Even do Turno (Custo Fixo + Variável)"}
               </p>
               <div className="mt-1 flex items-baseline gap-2.5">
@@ -305,7 +314,7 @@ export function CockpitView({
                 Fixo do dia: <strong className="text-slate-200">R$ {econ.dailyFixedCostBrl.toFixed(2)}</strong>
               </span>
               <span>
-                Bruto: <strong className="text-slate-200">R$ {shiftSummary.grossRevenueBrl.toFixed(2)}</strong> • Comb./Var:{" "}
+                Bruto: <strong className="text-slate-200">R$ {shiftSummary.grossRevenueBrl.toFixed(2)}</strong> • Var.:{" "}
                 <strong className="text-slate-200">R$ {shiftSummary.variableCostBrl.toFixed(2)}</strong>
               </span>
             </div>
@@ -365,35 +374,52 @@ export function CockpitView({
           </div>
         </div>
 
-        {/* RADAR DE ONDAS + ZONA ATUAL */}
+        {/* RADAR AUTOMÁTICO: POSIÇÃO GPS + ONDAS + TOP 3 ZONAS QUENTES */}
         <div className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#0B0F17] p-5 flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1.5">
-                <Navigation className="w-3.5 h-3.5 text-emerald-400" />
-                Sua Posição Atual
+                <LocateFixed
+                  className={`w-3.5 h-3.5 ${
+                    gpsActive ? "text-emerald-400" : "text-amber-400"
+                  }`}
+                />
+                {gpsActive ? "Zona Detectada por GPS" : "Zona Atual (Fallback)"}
               </p>
-              <span className="text-[11px] text-cyan-300 font-medium">
-                {profile.vehicle.label}
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-slate-200 tabular-nums">
+                Retorno {currentZone.returnIndex}%
               </span>
             </div>
-            <select
-              value={currentZoneId}
-              onChange={(e) => {
-                onChangeCurrentZone(e.target.value);
-                setOffer((prev) => ({ ...prev, originZoneId: e.target.value }));
-              }}
-              className="mt-2 w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2.5 text-sm font-medium text-white focus:outline-none focus:border-cyan-400"
-            >
-              {FLORIPA_MICROZONES.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name} ({z.macroRegion})
-                </option>
-              ))}
-            </select>
-            <p className="mt-1.5 text-xs text-slate-400">
-              {getMicrozoneById(currentZoneId).tacticalTip}
-            </p>
+
+            {gpsActive ? (
+              <div className="mt-2 rounded-2xl bg-[#05070A] border border-emerald-500/30 px-3.5 py-2.5">
+                <p className="text-sm font-bold text-white">{currentZone.name}</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {currentZone.tacticalTip}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-2 space-y-1.5">
+                <select
+                  value={currentZoneId}
+                  onChange={(e) => {
+                    onChangeCurrentZone(e.target.value);
+                    setOffer((prev) => ({
+                      ...prev,
+                      originZoneId: e.target.value,
+                    }));
+                  }}
+                  className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm font-medium text-white focus:outline-none focus:border-cyan-400"
+                >
+                  {FLORIPA_MICROZONES.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} ({z.macroRegion})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-slate-400">{currentZone.tacticalTip}</p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 pt-2 border-t border-white/10">
@@ -401,9 +427,22 @@ export function CockpitView({
               Ondas Vivas (FLN • Rita Maria • Eventos)
             </p>
             {guidance.upcomingWaves.length === 0 ? (
-              <p className="text-xs text-slate-400 py-2">
-                Nenhuma grande onda nos próximos 60 min — foque no top 3 zonas quentes abaixo.
-              </p>
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <TrendingUp className="w-3 h-3 text-emerald-400" />
+                  Melhores áreas neste horário:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {guidance.hotZonesNow.slice(0, 3).map((hz) => (
+                    <span
+                      key={hz.id}
+                      className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/[0.04] border border-white/10 text-slate-200"
+                    >
+                      {hz.name.split("/")[0].trim()} • {hz.score}
+                    </span>
+                  ))}
+                </div>
+              </div>
             ) : (
               <div className="space-y-2">
                 {guidance.upcomingWaves.slice(0, 2).map((w) => (
@@ -441,236 +480,268 @@ export function CockpitView({
         </div>
       </section>
 
-      {/* 3. SIMULADOR DE CHAMADA AO VIVO + PREVIEW DO OVERLAY ANDROID (ETAPA 4) */}
-      <section className="rounded-3xl border border-white/10 bg-[#0B0F17] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-cyan-400" />
-              Semáforo de Decisão Instantânea (Uber & 99)
-            </h3>
-            <p className="text-xs text-slate-400">
-              Teste uma chamada real ou registre suas corridas no turno — calcula combustível, ponte e custo de oportunidade Comfort em &lt;50ms.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {RIDE_PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => setOffer(p.offer)}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 hover:bg-white/10 text-slate-200 cursor-pointer transition"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Inputs da Chamada */}
-          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                App / Categoria
-              </label>
-              <select
-                value={offer.platform}
-                onChange={(e) =>
-                  setOffer({
-                    ...offer,
-                    platform: e.target.value as PlatformCategory,
-                  })
-                }
-                className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white"
-              >
-                {(Object.keys(PLATFORM_LABELS) as PlatformCategory[]).map((k) => (
-                  <option key={k} value={k}>
-                    {PLATFORM_LABELS[k]}
-                  </option>
-                ))}
-              </select>
+      {/* 3. BANNER DE AUTOMAÇÃO ANDROID + BANCADA DE TESTE RECOLHÍVEL */}
+      <section className="rounded-3xl border border-white/10 bg-[#0B0F17] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="h-9 w-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 shrink-0">
+              <Smartphone className="w-4 h-4" />
             </div>
-
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Origem
-              </label>
-              <select
-                value={offer.originZoneId}
-                onChange={(e) =>
-                  setOffer({ ...offer, originZoneId: e.target.value })
-                }
-                className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white"
-              >
-                {FLORIPA_MICROZONES.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {z.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-span-2 sm:col-span-1">
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Destino
-              </label>
-              <select
-                value={offer.destinationZoneId}
-                onChange={(e) =>
-                  setOffer({ ...offer, destinationZoneId: e.target.value })
-                }
-                className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white"
-              >
-                {FLORIPA_MICROZONES.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {z.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Valor (R$)
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min="5"
-                value={offer.fareBrl}
-                onChange={(e) =>
-                  setOffer({ ...offer, fareBrl: Number(e.target.value) || 0 })
-                }
-                className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Embarque (km)
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                value={offer.pickupKm}
-                onChange={(e) =>
-                  setOffer({ ...offer, pickupKm: Number(e.target.value) || 0 })
-                }
-                className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
-                Viagem (km) / Minutos
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  value={offer.tripKm}
-                  onChange={(e) =>
-                    setOffer({ ...offer, tripKm: Number(e.target.value) || 0 })
-                  }
-                  className="w-1/2 rounded-xl bg-[#05070A] border border-white/15 px-2.5 py-2 text-sm text-white tabular-nums"
-                />
-                <input
-                  type="number"
-                  step="1"
-                  min="2"
-                  value={offer.durationMinutes}
-                  onChange={(e) =>
-                    setOffer({
-                      ...offer,
-                      durationMinutes: Number(e.target.value) || 1,
-                    })
-                  }
-                  className="w-1/2 rounded-xl bg-[#05070A] border border-white/15 px-2.5 py-2 text-sm text-white tabular-nums"
-                />
-              </div>
+              <h3 className="text-sm font-bold text-white">
+                Leitura Automática Uber & 99 (Sem Digitação)
+              </h3>
+              <p className="text-xs text-slate-400">
+                No uso real, o app Android lê cada chamada direto da tela e atualiza o turno sozinho. Use a bancada abaixo apenas se quiser simular o algoritmo agora.
+              </p>
             </div>
           </div>
 
-          {/* Card Overlay Flutuante (Preview exato do Android Etapa 4) */}
-          <div
-            className={`lg:col-span-5 rounded-2xl border-2 p-4 space-y-3 transition-all ${verdictColor}`}
+          <button
+            type="button"
+            onClick={() => setShowSimulator((v) => !v)}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/10 text-white flex items-center gap-1.5 cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {evaluation.verdict === "green" ? (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                ) : evaluation.verdict === "yellow" ? (
-                  <AlertTriangle className="w-5 h-5 text-amber-400" />
-                ) : (
-                  <XCircle className="w-5 h-5 text-rose-400" />
-                )}
-                <span className="font-bold text-sm text-white">
-                  {evaluation.headline}
-                </span>
-              </div>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${verdictBadge}`}
-              >
-                {evaluation.score}/100
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center bg-[#05070A]/75 rounded-xl p-2.5 border border-white/10">
-              <div>
-                <p className="text-[10px] text-slate-400">Líquido</p>
-                <p className="text-sm font-bold text-emerald-300 tabular-nums">
-                  R$ {evaluation.netContributionBrl.toFixed(2)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400">R$/h Real</p>
-                <p className="text-sm font-bold text-white tabular-nums">
-                  R$ {evaluation.netPerHourBrl.toFixed(0)}/h
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400">Tempo Prev.</p>
-                <p className="text-sm font-bold text-cyan-300 tabular-nums">
-                  {evaluation.estimatedAdjustedMinutes} min
-                </p>
-              </div>
-            </div>
-
-            <ul className="space-y-1 text-xs text-slate-200">
-              {evaluation.reasons.map((r, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <span className="text-cyan-400">•</span>
-                  <span>{r}</span>
-                </li>
-              ))}
-              {evaluation.warningNote && (
-                <li className="text-amber-300 font-medium">
-                  ⚠ {evaluation.warningNote}
-                </li>
-              )}
-              {evaluation.opportunityAlert && (
-                <li className="text-cyan-300 font-medium">
-                  💎 {evaluation.opportunityAlert}
-                </li>
-              )}
-            </ul>
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleAcceptAndLog}
-              className="w-full py-2.5 px-4 rounded-xl bg-white text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:bg-slate-200 transition cursor-pointer disabled:opacity-60"
-            >
-              <Plus className="w-4 h-4" />
-              {saving
-                ? "Registrando no turno..."
-                : "Aceitei essa corrida → Registrar no Turno"}
-            </button>
-          </div>
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+            {showSimulator ? "Fechar Bancada de Teste" : "Testar Semáforo / Simular"}
+            {showSimulator ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
+
+        {showSimulator && (
+          <div className="pt-3 border-t border-white/10 space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {RIDE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setOffer(p.offer)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 hover:bg-white/10 text-slate-200 cursor-pointer transition"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    App / Categoria
+                  </label>
+                  <select
+                    value={offer.platform}
+                    onChange={(e) =>
+                      setOffer({
+                        ...offer,
+                        platform: e.target.value as PlatformCategory,
+                      })
+                    }
+                    className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white"
+                  >
+                    {(Object.keys(PLATFORM_LABELS) as PlatformCategory[]).map(
+                      (k) => (
+                        <option key={k} value={k}>
+                          {PLATFORM_LABELS[k]}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Origem
+                  </label>
+                  <select
+                    value={offer.originZoneId}
+                    onChange={(e) =>
+                      setOffer({ ...offer, originZoneId: e.target.value })
+                    }
+                    className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white"
+                  >
+                    {FLORIPA_MICROZONES.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Destino
+                  </label>
+                  <select
+                    value={offer.destinationZoneId}
+                    onChange={(e) =>
+                      setOffer({ ...offer, destinationZoneId: e.target.value })
+                    }
+                    className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white"
+                  >
+                    {FLORIPA_MICROZONES.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Valor (R$)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="5"
+                    value={offer.fareBrl}
+                    onChange={(e) =>
+                      setOffer({
+                        ...offer,
+                        fareBrl: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Embarque (km)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={offer.pickupKm}
+                    onChange={(e) =>
+                      setOffer({
+                        ...offer,
+                        pickupKm: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="w-full rounded-xl bg-[#05070A] border border-white/15 px-3 py-2 text-sm text-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Viagem (km) / Minutos
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      value={offer.tripKm}
+                      onChange={(e) =>
+                        setOffer({
+                          ...offer,
+                          tripKm: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-1/2 rounded-xl bg-[#05070A] border border-white/15 px-2.5 py-2 text-sm text-white tabular-nums"
+                    />
+                    <input
+                      type="number"
+                      step="1"
+                      min="2"
+                      value={offer.durationMinutes}
+                      onChange={(e) =>
+                        setOffer({
+                          ...offer,
+                          durationMinutes: Number(e.target.value) || 1,
+                        })
+                      }
+                      className="w-1/2 rounded-xl bg-[#05070A] border border-white/15 px-2.5 py-2 text-sm text-white tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className={`lg:col-span-5 rounded-2xl border-2 p-4 space-y-3 transition-all ${verdictColor}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {evaluation.verdict === "green" ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                    ) : evaluation.verdict === "yellow" ? (
+                      <AlertTriangle className="w-5 h-5 text-amber-400" />
+                    ) : (
+                      <XCircle className="w-5 h-5 text-rose-400" />
+                    )}
+                    <span className="font-bold text-sm text-white">
+                      {evaluation.headline}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${verdictBadge}`}
+                  >
+                    {evaluation.score}/100
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center bg-[#05070A]/75 rounded-xl p-2.5 border border-white/10">
+                  <div>
+                    <p className="text-[10px] text-slate-400">Líquido</p>
+                    <p className="text-sm font-bold text-emerald-300 tabular-nums">
+                      R$ {evaluation.netContributionBrl.toFixed(2)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-slate-400">R$/h Real</p>
+                    <p className="text-sm font-bold text-white tabular-nums">
+                      R$ {evaluation.netPerHourBrl.toFixed(0)}/h
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-slate-400">Tempo Prev.</p>
+                    <p className="text-sm font-bold text-cyan-300 tabular-nums">
+                      {evaluation.estimatedAdjustedMinutes} min
+                    </p>
+                  </div>
+                </div>
+
+                <ul className="space-y-1 text-xs text-slate-200">
+                  {evaluation.reasons.map((r, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <span className="text-cyan-400">•</span>
+                      <span>{r}</span>
+                    </li>
+                  ))}
+                  {evaluation.warningNote && (
+                    <li className="text-amber-300 font-medium">
+                      ⚠ {evaluation.warningNote}
+                    </li>
+                  )}
+                  {evaluation.opportunityAlert && (
+                    <li className="text-cyan-300 font-medium">
+                      💎 {evaluation.opportunityAlert}
+                    </li>
+                  )}
+                </ul>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleAcceptAndLog}
+                  className="w-full py-2.5 px-4 rounded-xl bg-white text-slate-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:bg-slate-200 transition cursor-pointer disabled:opacity-60"
+                >
+                  <Plus className="w-4 h-4" />
+                  {saving
+                    ? "Registrando no turno..."
+                    : "Simular Aceite → Somar no Turno"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
