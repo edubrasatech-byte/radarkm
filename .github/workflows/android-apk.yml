@@ -37,17 +37,35 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Build Debug APK
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore "${{ runner.temp }}/radarkm-release.jks" \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias radarkm \
+            -storepass radarkm2026 \
+            -keypass radarkm2026 \
+            -dname "CN=RadarKM, OU=Mobile, O=RadarKM, L=Florianopolis, ST=SC, C=BR"
+
+      - name: Build Signed Release APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon
+        env:
+          RADARKM_KEYSTORE_PATH: ${{ runner.temp }}/radarkm-release.jks
+          RADARKM_KEYSTORE_PASS: radarkm2026
+          RADARKM_KEY_ALIAS: radarkm
+          RADARKM_KEY_PASS: radarkm2026
+        run: gradle assembleRelease --no-daemon
 
       - name: Prepare direct APK asset
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/radarkm-latest.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk android/radarkm-latest.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: radarkm-android-debug
+          name: radarkm-android-release
           path: android/radarkm-latest.apk
           retention-days: 30
 
@@ -57,6 +75,6 @@ jobs:
         run: |
           TAG="android-v1.${{ github.run_number }}"
           gh release create "$TAG" android/radarkm-latest.apk \
-            --title "RadarKM Android (Build #${{ github.run_number }})" \
-            --notes "APK direto sem ZIP. Conecte em https://radarkm-web-production.up.railway.app" \
+            --title "RadarKM Android Release (Build #${{ github.run_number }})" \
+            --notes "APK Release assinado (sem modo debug). Conecte em https://radarkm-web-production.up.railway.app" \
             --latest

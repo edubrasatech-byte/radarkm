@@ -12,8 +12,7 @@
         android:roundIcon="@drawable/ic_radar_logo"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.RadarKM"
-        android:usesCleartextTraffic="true">
+        android:theme="@style/Theme.RadarKM">
 
         <activity
             android:name=".MainActivity"
